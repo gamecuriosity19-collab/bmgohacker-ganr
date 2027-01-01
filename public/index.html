@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ELUVION 3D</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #0a0a12; font-family: sans-serif; user-select: none; }
+    #ui { position: absolute; top: 10px; left: 10px; color: #00ffcc; pointer-events: none; text-shadow: 1px 1px 2px #000; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); border: 2px solid #00ffcc; border-radius: 50%; pointer-events: none; }
+    #login { position: absolute; inset: 0; background: rgba(10,10,18,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; z-index: 10; }
+    input, button { padding: 12px; font-size: 16px; border-radius: 8px; border: none; margin: 5px; }
+    button { background: #00ffcc; color: #000; font-weight: bold; cursor: pointer; }
+    /* Mobile Controls */
+    .controls { position: absolute; bottom: 20px; width: 100%; display: flex; justify-content: space-between; padding: 0 20px; box-sizing: border-box; }
+    .pad { display: grid; grid-template-columns: repeat(3, 50px); gap: 5px; }
+    .btn { width: 50px; height: 50px; background: rgba(255,255,255,0.2); color: white; border: 1px solid #00ffcc; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; touch-action: manipulation; }
+    #fireBtn { width: 80px; height: 80px; border-radius: 50%; background: rgba(255, 50, 80, 0.5); border-color: #ff3250; align-self: center; }
+  </style>
+</head>
+<body>
+  <div id="login">
+    <h1 style="color:#00ffcc; letter-spacing: 4px;">ELUVION</h1>
+    <input id="nameInput" placeholder="Enter Discord Name" maxlength="15" />
+    <button onclick="startGame()">JOIN ARENA</button>
+  </div>
+
+  <div id="ui">
+    <div><b>ELUVION</b> | HP: <span id="hp">100</span> | Kills: <span id="score">0</span></div>
+    <div id="board" style="font-size: 12px; margin-top: 5px;"></div>
+  </div>
+  <div id="crosshair"></div>
+
+  <div class="controls">
+    <div class="pad">
+      <div></div><div class="btn" id="up">W</div><div></div>
+      <div class="btn" id="left">A</div><div class="btn" id="down">S</div><div class="btn" id="right">D</div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <div class="btn" id="turnL">◀</div>
+      <div class="btn" id="turnR">▶</div>
+      <div class="btn" id="fireBtn">FIRE</div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const socket = io();
+    let myId = null;
+    const playerMeshes = {};
+    const bullets = [];
+    const keys = {};
+
+    // Setup 3D Scene
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x0a0a12, 0.02);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Lights & Arena Floor
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const dirLight = new THREE.DirectionalLight(0x00ffcc, 0.8);
+    dirLight.position.set(10, 20, 10);
+    scene.add(dirLight);
+
+    const grid = new THREE.GridHelper(60, 30, 0x00ffcc, 0x222244);
+    scene.add(grid);
+
+    // Arena Cover Blocks
+    const boxGeo = new THREE.BoxGeometry(3, 3, 3);
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0x1e1e36 });
+    [[-8,1.5,-8], [8,1.5,8], [-8,1.5,8], [8,1.5,-8], [0,1.5,0]].forEach(pos => {
+      const b = new THREE.Mesh(boxGeo, boxMat);
+      b.position.set(...pos);
+      scene.add(b);
+    });
+
+    function startGame() {
+      const name = document.getElementById('nameInput').value || 'Soldier';
+      socket.emit('setName', name);
+      document.getElementById('login').style.display = 'none';
+    }
+
+    function addPlayerMesh(p) {
+      if (p.id === myId || playerMeshes[p.id]) return;
+      const geo = new THREE.BoxGeometry(1, 2, 1);
+      const mat = new THREE.MeshStandardMaterial({ color: p.color });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(p.x, p.y, p.z);
+      mesh.userData.id = p.id;
+      scene.add(mesh);
+      playerMeshes[p.id] = mesh;
+    }
+
+    socket.on('init', (data) => {
+      myId = data.id;
+      const me = data.players[myId];
+      camera.position.set(me.x, 1.5, me.z);
+      Object.values(data.players).forEach(addPlayerMesh);
+      updateBoard(data.players);
+    });
+
+    socket.on('playerJoined', addPlayerMesh);
+    socket.on('playerMoved', (p) => {
+      if (playerMeshes[p.id]) {
+        playerMeshes[p.id].position.set(p.x, p.y, p.z);
+        playerMeshes[p.id].rotation.y = p.ry;
+      }
+    });
+    socket.on('playerRespawned', (p) => {
+      if (p.id === myId) camera.position.set(p.x, 1.5, p.z);
+      else if (playerMeshes[p.id]) playerMeshes[p.id].position.set(p.x, p.y, p.z);
+    });
+    socket.on('playerLeft', (id) => {
+      if (playerMeshes[id]) { scene.remove(playerMeshes[id]); delete playerMeshes[id]; }
+    });
+    socket.on('updatePlayers', (players) => {
+      if (players[myId]) {
+        document.getElementById('hp').innerText = players[myId].hp;
+        document.getElementById('score').innerText = players[myId].score;
+      }
+      updateBoard(players);
+    });
+
+    function updateBoard(players) {
+      document.getElementById('board').innerHTML = Object.values(players)
+        .map(p => `${p.name}: ${p.score} kills`).join('<br>');
+    }
+
+    function shoot() {
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      spawnBullet(camera.position, dir, myId, true);
+      socket.emit('shoot', { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: dir.x, dy: dir.y, dz: dir.z });
+    }
+
+    socket.on('playerShot', (b) => {
+      spawnBullet(new THREE.Vector3(b.x, b.y, b.z), new THREE.Vector3(b.dx, b.dy, b.dz), b.shooterId, false);
+    });
+
+    function spawnBullet(pos, dir, ownerId, isMine) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.15), new THREE.MeshBasicMaterial({ color: isMine ? 0x00ffcc : 0xff3250 }));
+      b.position.copy(pos);
+      b.userData = { dir: dir.clone().multiplyScalar(0.8), life: 60, isMine };
+      scene.add(b);
+      bullets.push(b);
+    }
+
+    // Controls setup
+    window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') shoot(); });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+    const bindBtn = (id, code) => {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; });
+      el.addEventListener('touchend', () => keys[code] = false);
+    };
+    bindBtn('up', 'KeyW'); bindBtn('down', 'KeyS'); bindBtn('left', 'KeyA'); bindBtn('right', 'KeyD');
+    bindBtn('turnL', 'ArrowLeft'); bindBtn('turnR', 'ArrowRight');
+    document.getElementById('fireBtn').addEventListener('touchstart', (e) => { e.preventDefault(); shoot(); });
+
+    // Game Loop
+    function animate() {
+      requestAnimationFrame(animate);
+      let moved = false;
+      const speed = 0.15;
+      if (keys['ArrowLeft']) { camera.rotation.y += 0.05; moved = true; }
+      if (keys['ArrowRight']) { camera.rotation.y -= 0.05; moved = true; }
+      if (keys['KeyW']) { camera.translateZ(-speed); moved = true; }
+      if (keys['KeyS']) { camera.translateZ(speed); moved = true; }
+      if (keys['KeyA']) { camera.translateX(-speed); moved = true; }
+      if (keys['KeyD']) { camera.translateX(speed); moved = true; }
+      camera.position.y = 1.5; // Keep on ground
+
+      if (moved && myId) {
+        socket.emit('move', { x: camera.position.x, y: 1, z: camera.position.z, ry: camera.rotation.y });
+      }
+
+      // Move bullets & check hits
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.position.add(b.userData.dir);
+        b.userData.life--;
+        if (b.userData.isMine) {
+          Object.values(playerMeshes).forEach(mesh => {
+            if (b.position.distanceTo(mesh.position) < 1.2) {
+              socket.emit('hit', mesh.userData.id);
+              b.userData.life = 0;
+            }
+          });
+        }
+        if (b.userData.life <= 0) { scene.remove(b); bullets.splice(i, 1); }
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
