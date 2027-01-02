@@ -4,443 +4,414 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ELUVION 3D</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #0a0a12; font-family: sans-serif; user-select: none; color: white; }
-    #ui { position: absolute; top: 10px; left: 10px; color: #00ffcc; pointer-events: none; text-shadow: 1px 1px 2px #000; z-index: 5; }
-    #boostMsg { color: #ffd000; font-weight: bold; margin-top: 4px; display: none; }
-    #crosshair { position: absolute; top: 50%; left: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); border: 2px solid #00ffcc; border-radius: 50%; pointer-events: none; z-index: 5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #090912; color: #fff; font-family: system-ui, sans-serif; user-select: none; }
 
-    /* Login */
-    #login { position: absolute; inset: 0; background: rgba(10,10,18,0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; padding: 16px; text-align: center; }
-    .card { width: 100%; max-width: 360px; background: #141426; border: 1px solid #2c2c52; border-radius: 14px; padding: 18px; box-sizing: border-box; }
-    input, button { padding: 11px; font-size: 15px; border-radius: 8px; border: none; margin: 5px 0; width: 100%; box-sizing: border-box; }
-    input { background: #0b0b16; color: white; border: 1px solid #353566; }
-    .row { display: flex; gap: 8px; margin: 6px 0; }
-    .choice { flex: 1; padding: 10px; background: #1e1e38; color: #ccc; border: 1px solid #3b3b6e; border-radius: 8px; cursor: pointer; font-weight: bold; }
-    .choice.active { background: #00ffcc; color: #000; border-color: #00ffcc; }
-    .colors { display: flex; justify-content: space-between; gap: 6px; margin: 8px 0; }
-    .swatch { width: 34px; height: 34px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
-    .swatch.active { border-color: white; transform: scale(1.1); }
-    #deviceHint { min-height: 22px; font-size: 13px; color: #ffd000; margin: 8px 0; font-weight: bold; }
-    #playBtn { background: #00ffcc; color: #000; font-weight: bold; cursor: pointer; font-size: 17px; }
+    /* Setup / Weapon & Skin Screen */
+    #setup { position: fixed; inset: 0; background: #090912; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto; }
+    .panel { width: 100%; max-width: 440px; background: #141428; border: 2px solid #00ffcc; border-radius: 18px; padding: 18px; }
+    h1 { margin: 0 0 10px; text-align: center; color: #00ffcc; letter-spacing: 4px; }
+    label { display: block; font-size: 13px; color: #9ab; margin-top: 10px; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334; background: #0b0b18; color: #fff; font-size: 16px; margin-top: 4px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    .opt { padding: 12px 8px; border-radius: 12px; background: #1d1d38; border: 2px solid #334; text-align: center; font-weight: 700; cursor: pointer; font-size: 14px; }
+    .opt.active { border-color: #00ffcc; background: #00ffcc; color: #000; }
+    .skins { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+    .skin { width: 42px; height: 42px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+    .skin.active { border-color: #fff; transform: scale(1.12); }
+    #hint { margin-top: 10px; font-weight: 700; color: #ffd000; text-align: center; min-height: 22px; }
+    #playBtn { width: 100%; margin-top: 12px; padding: 15px; font-size: 19px; font-weight: 900; border: none; border-radius: 14px; background: #00ffcc; color: #000; cursor: pointer; }
 
-    /* Weapons bar */
-    #weapons { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 6; }
-    .wbtn { padding: 8px 10px; font-size: 12px; background: rgba(20,20,40,0.85); color: white; border: 1px solid #00ffcc; border-radius: 8px; width: auto; margin: 0; }
-    .wbtn.active { background: #00ffcc; color: #000; font-weight: bold; }
+    /* HUD */
+    #hud { position: fixed; top: 10px; left: 10px; z-index: 10; background: rgba(0,0,0,0.55); padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(0,255,204,0.4); font-size: 14px; }
+    #topRight { position: fixed; top: 10px; right: 10px; z-index: 10; display: flex; gap: 8px; }
+    .hudBtn { padding: 10px 14px; border-radius: 12px; border: 1px solid #00ffcc; background: rgba(20,20,40,0.85); color: #fff; font-weight: 700; font-size: 14px; }
+
+    /* Waiting Lobby Overlay */
+    #waitBanner { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 12; background: rgba(20,20,40,0.92); border: 2px solid #ffd000; color: #ffd000; padding: 10px 18px; border-radius: 14px; font-weight: 800; font-size: 18px; display: none; }
+
+    /* Winner Banner */
+    #winnerBanner { position: fixed; inset: 0; z-index: 25; background: rgba(0,0,0,0.82); display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+    #winnerBanner h2 { font-size: 36px; color: #ffd000; margin: 0 0 10px; }
+
+    /* Crosshair */
+    #crosshair { position: fixed; top: 50%; left: 50%; width: 20px; height: 20px; transform: translate(-50%,-50%); border: 2px solid #00ffcc; border-radius: 50%; pointer-events: none; z-index: 8; }
+
+    /* BIG Mobile-First Controls (forced by .force-mobile even in Desktop Mode) */
+    #mobilePad { position: fixed; bottom: 16px; left: 16px; right: 16px; z-index: 15; display: none; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+    body.force-mobile #mobilePad { display: flex; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 74px); gap: 8px; pointer-events: auto; }
+    .actions { display: grid; grid-template-columns: repeat(2, 84px); gap: 10px; pointer-events: auto; }
+    .mbtn { height: 74px; border-radius: 18px; background: rgba(255,255,255,0.18); border: 2px solid #00ffcc; color: #fff; font-size: 20px; font-weight: 900; display: flex; align-items: center; justify-content: center; touch-action: none; }
+    .mbtn.fire { background: rgba(255,50,80,0.75); border-color: #ff6b81; height: 92px; }
+    .mbtn.slide { background: rgba(255,208,0,0.35); border-color: #ffd000; }
 
     /* Chat */
-    #chatToggle { position: absolute; bottom: 135px; right: 16px; width: auto; padding: 8px 14px; border-radius: 20px; background: rgba(0,255,204,0.85); color: #000; font-weight: bold; z-index: 8; }
-    #chatBox { position: absolute; bottom: 180px; right: 16px; width: 250px; background: rgba(10,10,20,0.9); border: 1px solid #00ffcc; border-radius: 10px; padding: 8px; display: none; z-index: 9; }
-    #chatMessages { max-height: 130px; overflow-y: auto; font-size: 12px; margin-bottom: 6px; text-align: left; }
-    #chatForm { display: flex; gap: 4px; }
-    #chatInput { margin: 0; padding: 7px; font-size: 13px; }
-    #chatSend { width: auto; margin: 0; padding: 7px 10px; background: #00ffcc; color: #000; font-weight: bold; }
-
-    /* Mobile controls */
-    .controls { position: absolute; bottom: 18px; width: 100%; display: none; justify-content: space-between; padding: 0 16px; box-sizing: border-box; z-index: 6; }
-    .pad { display: grid; grid-template-columns: repeat(3, 48px); gap: 5px; }
-    .btn { width: 48px; height: 48px; background: rgba(255,255,255,0.18); color: white; border: 1px solid #00ffcc; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; touch-action: manipulation; }
-    #slideBtn { width: 66px; height: 48px; background: rgba(255,208,0,0.35); border-color: #ffd000; }
-    #fireBtn { width: 76px; height: 76px; border-radius: 50%; background: rgba(255, 50, 80, 0.65); border-color: #ff3250; }
+    #chatBox { position: fixed; bottom: 210px; right: 16px; width: 270px; z-index: 20; background: rgba(10,10,22,0.94); border: 1px solid #00ffcc; border-radius: 12px; padding: 10px; display: none; }
+    #chatMsgs { max-height: 140px; overflow-y: auto; font-size: 13px; margin-bottom: 8px; }
+    #chatForm { display: flex; gap: 6px; }
+    #chatInput { margin: 0; padding: 8px; font-size: 14px; }
   </style>
 </head>
 <body>
-  <div id="login">
-    <div class="card">
-      <h1 style="color:#00ffcc; letter-spacing: 4px; margin: 0 0 10px;">ELUVION</h1>
-      <input id="nameInput" placeholder="Enter Discord Name" maxlength="15" />
+  <div id="setup">
+    <div class="panel">
+      <h1>ELUVION</h1>
+      <label>Discord Name</label>
+      <input id="nameInput" placeholder="Enter your name" maxlength="15" />
 
-      <div style="font-size:12px; color:#aaa; text-align:left; margin-top:6px;">Pick Your Color</div>
-      <div class="colors" id="colorPicker"></div>
+      <label>Room Code (from Discord Bot)</label>
+      <input id="roomInput" placeholder="e.g. ARENA1" maxlength="12" />
 
-      <div style="font-size:12px; color:#aaa; text-align:left; margin-top:6px;">Choose Your Device</div>
-      <div class="row">
-        <div class="choice active" id="devMobile" onclick="selectDevice('mobile')">Mobile</div>
-        <div class="choice" id="devPC" onclick="selectDevice('pc')">PC</div>
+      <label>Choose Weapon</label>
+      <div class="grid3">
+        <div class="opt active" data-w="rifle" onclick="pickWeapon('rifle')">Rifle<br><small>25 DMG</small></div>
+        <div class="opt" data-w="blaster" onclick="pickWeapon('blaster')">Blaster<br><small>15 DMG</small></div>
+        <div class="opt" data-w="cannon" onclick="pickWeapon('cannon')">Cannon<br><small>50 DMG</small></div>
       </div>
 
-      <div id="deviceHint">Play Well!</div>
-      <button id="playBtn" onclick="startGame()">Play ▶️</button>
+      <label>Weapon & Player Skin</label>
+      <div class="skins" id="skinList"></div>
+
+      <label>Device Mode</label>
+      <div class="grid2">
+        <div class="opt active" id="devMobile" onclick="pickDevice('mobile')">Mobile (BIG Buttons)</div>
+        <div class="opt" id="devPC" onclick="pickDevice('pc')">PC (Keyboard)</div>
+      </div>
+      <div id="hint">Play Well!</div>
+
+      <button id="playBtn" onclick="joinMatch()">Play ▶️</button>
     </div>
   </div>
 
-  <div id="ui">
-    <div><b>ELUVION</b> | HP: <span id="hp">100</span> | Kills: <span id="score">0</span></div>
-    <div id="weaponLabel" style="font-size:12px; color:#fff;">Weapon: Rifle (25 DMG)</div>
-    <div id="boostMsg">⚡ SPEED BOOST (3s)!</div>
-    <div id="board" style="font-size: 12px; margin-top: 5px;"></div>
+  <div id="hud">
+    <div><b id="roomTag">ROOM: -</b> | <span id="counterTag">0/0</span></div>
+    <div>HP: <b id="hp">100</b> | Kills: <b id="kills">0</b></div>
   </div>
 
-  <div id="weapons">
-    <button class="wbtn active" id="w-rifle" onclick="setWeapon('rifle')">Rifle (25)</button>
-    <button class="wbtn" id="w-blaster" onclick="setWeapon('blaster')">Blaster (15)</button>
-    <button class="wbtn" id="w-cannon" onclick="setWeapon('cannon')">Cannon (50)</button>
+  <div id="topRight">
+    <button class="hudBtn" onclick="cycleView()">View: <span id="viewLabel">2nd</span></button>
+    <button class="hudBtn" onclick="toggleChat()">💬</button>
+  </div>
+
+  <div id="waitBanner">Waiting for players: <span id="waitCount">0/0</span></div>
+
+  <div id="winnerBanner">
+    <h2>🏆 WINNER!</h2>
+    <div id="winnerText" style="font-size:22px; margin-bottom:18px;"></div>
+    <button class="hudBtn" onclick="location.reload()">Play Again</button>
   </div>
 
   <div id="crosshair"></div>
 
-  <button id="chatToggle" onclick="toggleChat()">💬 Chat</button>
   <div id="chatBox">
-    <div id="chatMessages"></div>
+    <div id="chatMsgs"></div>
     <form id="chatForm" onsubmit="sendChat(event)">
-      <input id="chatInput" placeholder="Type message..." maxlength="120" />
-      <button id="chatSend" type="submit">Send</button>
+      <input id="chatInput" placeholder="Chat..." maxlength="120" />
+      <button class="hudBtn" type="submit">Send</button>
     </form>
   </div>
 
-  <div class="controls" id="mobileControls">
-    <div class="pad">
-      <div></div><div class="btn" id="up">W</div><div></div>
-      <div class="btn" id="left">A</div><div class="btn" id="down">S</div><div class="btn" id="right">D</div>
+  <div id="mobilePad">
+    <div class="dpad">
+      <div></div><div class="mbtn" id="bUp">W</div><div></div>
+      <div class="mbtn" id="bLeft">A</div><div class="mbtn" id="bDown">S</div><div class="mbtn" id="bRight">D</div>
     </div>
-    <div style="display:flex; gap:8px; align-items:center;">
-      <div class="btn" id="turnL">◀</div>
-      <div class="btn" id="turnR">▶</div>
-      <div class="btn" id="slideBtn">SLIDE</div>
-      <div class="btn" id="fireBtn">FIRE</div>
+    <div class="actions">
+      <div class="mbtn" id="bTurnL">◀</div>
+      <div class="mbtn" id="bTurnR">▶</div>
+      <div class="mbtn slide" id="bSlide">SLIDE</div>
+      <div class="mbtn fire" id="bFire">FIRE</div>
     </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
-    const socket = io();
-    let myId = null;
-    let selectedDevice = 'mobile';
-    let selectedColor = '#00ffcc';
-    let currentWeapon = 'rifle';
-    let boostEnd = 0;
-    let slideEnd = 0;
-    let lastShot = 0;
-    let gameStarted = false;
+    const params = new URLSearchParams(location.search);
+    if (params.get('room')) document.getElementById('roomInput').value = params.get('room').toUpperCase();
 
-    const WEAPONS = {
-      rifle:   { label: 'Rifle (25 DMG)',   cooldown: 260, speed: 0.9,  color: 0x00ffcc },
-      blaster: { label: 'Blaster (15 DMG)', cooldown: 120, speed: 1.25, color: 0xffd000 },
-      cannon:  { label: 'Cannon (50 DMG)',  cooldown: 650, speed: 0.7,  color: 0xff3250 }
-    };
+    const SKINS = ['#00ffcc', '#ff3250', '#ffd000', '#3b82f6', '#a855f7', '#22c55e'];
+    let weapon = 'rifle', skin = SKINS[0], device = 'mobile', viewMode = 1; // 0=1st, 1=2nd, 2=3rd
+    let myId = null, matchStarted = false, matchEnded = false;
+    let slideUntil = 0, boostUntil = 0, lastShot = 0;
 
-    const COLORS = ['#00ffcc', '#ff3250', '#ffd000', '#3b82f6', '#a855f7', '#22c55e'];
-    const picker = document.getElementById('colorPicker');
-    COLORS.forEach((c, idx) => {
-      const el = document.createElement('div');
-      el.className = 'swatch' + (idx === 0 ? ' active' : '');
-      el.style.background = c;
-      el.onclick = () => {
-        selectedColor = c;
-        document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
-        el.classList.add('active');
+    const skinList = document.getElementById('skinList');
+    SKINS.forEach((hex, i) => {
+      const d = document.createElement('div');
+      d.className = 'skin' + (i === 0 ? ' active' : '');
+      d.style.background = hex;
+      d.onclick = () => {
+        skin = hex;
+        document.querySelectorAll('.skin').forEach(x => x.classList.remove('active'));
+        d.classList.add('active');
       };
-      picker.appendChild(el);
+      skinList.appendChild(d);
     });
 
-    function selectDevice(dev) {
-      selectedDevice = dev;
-      document.getElementById('devMobile').classList.toggle('active', dev === 'mobile');
-      document.getElementById('devPC').classList.toggle('active', dev === 'pc');
-      document.getElementById('deviceHint').innerText =
-        dev === 'mobile' ? 'Play Well!' : 'Shift for slide, Enter for shoot';
+    function pickWeapon(w) {
+      weapon = w;
+      document.querySelectorAll('[data-w]').forEach(el => el.classList.toggle('active', el.dataset.w === w));
     }
 
-    function setWeapon(w) {
-      currentWeapon = w;
-      document.querySelectorAll('.wbtn').forEach(b => b.classList.remove('active'));
-      document.getElementById('w-' + w).classList.add('active');
-      document.getElementById('weaponLabel').innerText = 'Weapon: ' + WEAPONS[w].label;
+    function pickDevice(d) {
+      device = d;
+      document.getElementById('devMobile').classList.toggle('active', d === 'mobile');
+      document.getElementById('devPC').classList.toggle('active', d === 'pc');
+      document.getElementById('hint').innerText = d === 'mobile' ? 'Play Well!' : 'Shift for slide, Enter for shoot';
+      document.body.classList.toggle('force-mobile', d === 'mobile');
     }
 
-    function startGame() {
+    function cycleView() {
+      viewMode = (viewMode + 1) % 3;
+      document.getElementById('viewLabel').innerText = ['1st', '2nd', '3rd'][viewMode];
+    }
+
+    const socket = io();
+    const playerState = { x: 0, y: 1.5, z: 0, ry: 0 };
+    const meshes = {};
+    const bullets = [];
+    const coinMeshes = {};
+    const keys = {};
+
+    function joinMatch() {
       const name = document.getElementById('nameInput').value.trim() || 'Soldier';
-      socket.emit('joinGame', { name, device: selectedDevice, color: selectedColor });
-      document.getElementById('login').style.display = 'none';
-      document.getElementById('mobileControls').style.display = selectedDevice === 'mobile' ? 'flex' : 'none';
-      gameStarted = true;
+      const room = (document.getElementById('roomInput').value.trim() || 'LOBBY').toUpperCase();
+      document.body.classList.toggle('force-mobile', device === 'mobile');
+      document.getElementById('setup').style.display = 'none';
+      socket.emit('joinRoom', { name, room, weapon, skin, device });
     }
+
+    // Three.js Arena
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x090912, 0.015);
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+    dir.position.set(15, 25, 15);
+    scene.add(dir);
+    scene.add(new THREE.GridHelper(60, 30, 0x00ffcc, 0x222244));
+
+    // Colored Walls
+    const wColors = [0xff3250, 0x3b82f6, 0x22c55e, 0xa855f7];
+    [[0,2.5,-30,60,5,1],[0,2.5,30,60,5,1],[-30,2.5,0,1,5,60],[30,2.5,0,1,5,60]].forEach((d,i)=>{
+      const m = new THREE.Mesh(new THREE.BoxGeometry(d[3],d[4],d[5]), new THREE.MeshStandardMaterial({ color:wColors[i], emissive:wColors[i], emissiveIntensity:0.2 }));
+      m.position.set(d[0],d[1],d[2]); scene.add(m);
+    });
+
+    // Ramps
+    const ramps = [];
+    function makeRamp(x, z, ry, col) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(5, 0.5, 8), new THREE.MeshStandardMaterial({ color: col }));
+      r.position.set(x, 1.1, z); r.rotation.x = 0.32; r.rotation.y = ry;
+      scene.add(r); ramps.push(r);
+    }
+    makeRamp(0, -6, 0, 0x00ffcc);
+    makeRamp(0, 6, Math.PI, 0xffd000);
+
+    function syncPlayerMesh(p, isSelf) {
+      if (!meshes[p.id]) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2, 1.1), new THREE.MeshStandardMaterial({ color: p.skin || '#00ffcc' }));
+        const gun = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 1.3), new THREE.MeshStandardMaterial({ color: p.skin || '#00ffcc', emissive: p.skin || '#00ffcc', emissiveIntensity: 0.4 }));
+        gun.position.set(0.5, 0.2, -0.8);
+        g.add(body, gun);
+        g.userData.id = p.id;
+        scene.add(g);
+        meshes[p.id] = g;
+      }
+      const g = meshes[p.id];
+      g.position.set(p.x, p.y, p.z);
+      g.rotation.y = p.ry || 0;
+      g.scale.y = p.sliding ? 0.55 : 1;
+      g.visible = !isSelf || viewMode !== 0;
+    }
+
+    socket.on('roomFull', ({ code, size }) => {
+      alert(`Room ${code} is full (${size}/${size}).`);
+      location.reload();
+    });
+
+    socket.on('init', (data) => {
+      myId = data.id;
+      const me = data.players[myId];
+      if (me) { playerState.x = me.x; playerState.z = me.z; }
+      (data.coins || []).forEach(c => {
+        const m = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.2, 8, 16), new THREE.MeshStandardMaterial({ color: 0xffd000, emissive: 0xffaa00, emissiveIntensity: 0.6 }));
+        m.position.set(c.x, 1.3, c.z); m.visible = c.active;
+        scene.add(m); coinMeshes[c.id] = m;
+      });
+      applyLobby(data.room, data.players);
+    });
+
+    function applyLobby(room, players) {
+      matchStarted = Boolean(room.started);
+      document.getElementById('roomTag').innerText = 'ROOM: ' + room.code;
+      const online = Object.keys(players).length;
+      document.getElementById('counterTag').innerText = `${online}/${room.size}`;
+      document.getElementById('waitCount').innerText = `${online}/${room.size}`;
+      document.getElementById('waitBanner').style.display = (!matchStarted && !matchEnded) ? 'block' : 'none';
+
+      if (players[myId]) {
+        document.getElementById('hp').innerText = players[myId].hp;
+        document.getElementById('kills').innerText = players[myId].score;
+      }
+      Object.values(players).forEach(p => syncPlayerMesh(p, p.id === myId));
+    }
+
+    socket.on('lobbyUpdate', (d) => applyLobby(d, d.players));
+    socket.on('playerMoved', (p) => syncPlayerMesh(p, p.id === myId));
+    socket.on('playerLeft', (id) => { if (meshes[id]) { scene.remove(meshes[id]); delete meshes[id]; } });
+
+    socket.on('coinTaken', ({ coinId, playerId }) => {
+      if (coinMeshes[coinId]) coinMeshes[coinId].visible = false;
+      if (playerId === myId) boostUntil = Date.now() + 3000;
+    });
+    socket.on('coinSpawned', (id) => { if (coinMeshes[id]) coinMeshes[id].visible = true; });
+
+    socket.on('matchWinner', (w) => {
+      matchEnded = true;
+      document.getElementById('winnerText').innerHTML = `<b style="color:${w.skin}">${w.name}</b> won with <b>${w.score}</b> kills!`;
+      document.getElementById('winnerBanner').style.display = 'flex';
+    });
+
+    function shoot() {
+      if (!matchStarted || matchEnded || !myId) return;
+      const cfg = { rifle: [260, 0.95, 0.16], blaster: [120, 1.3, 0.14], cannon: [650, 0.75, 0.34] }[weapon];
+      if (Date.now() - lastShot < cfg[0]) return;
+      lastShot = Date.now();
+
+      const dir = new THREE.Vector3(-Math.sin(playerState.ry), 0, -Math.cos(playerState.ry)).normalize();
+      const start = new THREE.Vector3(playerState.x, playerState.y + 0.4, playerState.z);
+      spawnBullet(start, dir, cfg[1], cfg[2], skin, true);
+      socket.emit('shoot', { weapon, skin, x: start.x, y: start.y, z: start.z, dx: dir.x, dy: dir.y, dz: dir.z });
+    }
+
+    socket.on('playerShot', (b) => {
+      const spd = { rifle: 0.95, blaster: 1.3, cannon: 0.75 }[b.weapon] || 0.95;
+      const rad = b.weapon === 'cannon' ? 0.34 : 0.16;
+      spawnBullet(new THREE.Vector3(b.x,b.y,b.z), new THREE.Vector3(b.dx,b.dy,b.dz), spd, rad, b.skin, false);
+    });
+
+    function spawnBullet(pos, dir, speed, radius, color, isMine) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(radius), new THREE.MeshBasicMaterial({ color }));
+      b.position.copy(pos);
+      b.userData = { vel: dir.clone().multiplyScalar(speed), life: 65, isMine };
+      scene.add(b); bullets.push(b);
+    }
+
+    // Controls
+    addEventListener('keydown', e => {
+      if (document.activeElement === document.getElementById('chatInput')) return;
+      keys[e.code] = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') slideUntil = Date.now() + 550;
+      if (e.code === 'Enter') { e.preventDefault(); shoot(); }
+    });
+    addEventListener('keyup', e => keys[e.code] = false);
+
+    function bindTouch(id, fnStart, fnEnd) {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', e => { e.preventDefault(); fnStart(); }, { passive: false });
+      el.addEventListener('touchend', e => { e.preventDefault(); fnEnd && fnEnd(); }, { passive: false });
+    }
+    bindTouch('bUp', () => keys.KeyW = true, () => keys.KeyW = false);
+    bindTouch('bDown', () => keys.KeyS = true, () => keys.KeyS = false);
+    bindTouch('bLeft', () => keys.KeyA = true, () => keys.KeyA = false);
+    bindTouch('bRight', () => keys.KeyD = true, () => keys.KeyD = false);
+    bindTouch('bTurnL', () => keys.ArrowLeft = true, () => keys.ArrowLeft = false);
+    bindTouch('bTurnR', () => keys.ArrowRight = true, () => keys.ArrowRight = false);
+    bindTouch('bSlide', () => slideUntil = Date.now() + 550);
+    bindTouch('bFire', shoot);
 
     function toggleChat() {
       const box = document.getElementById('chatBox');
       box.style.display = box.style.display === 'block' ? 'none' : 'block';
     }
-
     function sendChat(e) {
       e.preventDefault();
-      const input = document.getElementById('chatInput');
-      if (input.value.trim()) {
-        socket.emit('chat', input.value);
-        input.value = '';
-      }
+      const inp = document.getElementById('chatInput');
+      if (inp.value.trim()) { socket.emit('chat', inp.value); inp.value = ''; }
     }
-
-    socket.on('chatMessage', (msg) => {
-      const div = document.createElement('div');
-      div.innerHTML = `<b style="color:${msg.color}">${msg.name}:</b> ${msg.text}`;
-      const box = document.getElementById('chatMessages');
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    });
-
-    // 3D Scene
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0a0a12, 0.016);
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
-
-    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    dirLight.position.set(15, 25, 15);
-    scene.add(dirLight);
-
-    const grid = new THREE.GridHelper(60, 30, 0x00ffcc, 0x222244);
-    scene.add(grid);
-
-    // Colored Arena Walls
-    const wallColors = [0xff3250, 0x3b82f6, 0x22c55e, 0xa855f7];
-    const wallDefs = [
-      [0, 2.5, -30, 60, 5, 1],
-      [0, 2.5, 30, 60, 5, 1],
-      [-30, 2.5, 0, 1, 5, 60],
-      [30, 2.5, 0, 1, 5, 60]
-    ];
-    wallDefs.forEach((d, i) => {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(d[3], d[4], d[5]),
-        new THREE.MeshStandardMaterial({ color: wallColors[i], emissive: wallColors[i], emissiveIntensity: 0.2 })
-      );
-      m.position.set(d[0], d[1], d[2]);
-      scene.add(m);
-    });
-
-    // Cover Blocks
-    const coverDefs = [
-      [-9, 1.5, -9, 0xec4899],
-      [9, 1.5, 9, 0x06b6d4],
-      [-9, 1.5, 9, 0xf97316],
-      [9, 1.5, -9, 0x84cc16]
-    ];
-    coverDefs.forEach(([x, y, z, col]) => {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshStandardMaterial({ color: col }));
-      b.position.set(x, y, z);
-      scene.add(b);
-    });
-
-    // Ramps (structures)
-    const ramps = [];
-    function addRamp(x, z, rotY, color) {
-      const ramp = new THREE.Mesh(
-        new THREE.BoxGeometry(5, 0.5, 8),
-        new THREE.MeshStandardMaterial({ color })
-      );
-      ramp.position.set(x, 1.1, z);
-      ramp.rotation.x = 0.32;
-      ramp.rotation.y = rotY;
-      scene.add(ramp);
-      ramps.push(ramp);
-    }
-    addRamp(0, -6, 0, 0x00ffcc);
-    addRamp(0, 6, Math.PI, 0xffd000);
-
-    // Speed Coins
-    const coinMeshes = {};
-    function createCoin(c) {
-      if (coinMeshes[c.id]) scene.remove(coinMeshes[c.id]);
-      const mesh = new THREE.Mesh(
-        new THREE.TorusGeometry(0.6, 0.2, 8, 16),
-        new THREE.MeshStandardMaterial({ color: 0xffd000, emissive: 0xffaa00, emissiveIntensity: 0.6 })
-      );
-      mesh.position.set(c.x, 1.3, c.z);
-      mesh.visible = c.active;
-      scene.add(mesh);
-      coinMeshes[c.id] = mesh;
-    }
-
-    socket.on('coinTaken', ({ coinId, playerId }) => {
-      if (coinMeshes[coinId]) coinMeshes[coinId].visible = false;
-      if (playerId === myId) boostEnd = Date.now() + 3000;
-    });
-    socket.on('coinSpawned', (coinId) => {
-      if (coinMeshes[coinId]) coinMeshes[coinId].visible = true;
-    });
-
-    const playerMeshes = {};
-    const bullets = [];
-    const keys = {};
-
-    function addPlayerMesh(p) {
-      if (p.id === myId) return;
-      if (playerMeshes[p.id]) scene.remove(playerMeshes[p.id]);
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 2, 1.1),
-        new THREE.MeshStandardMaterial({ color: p.color || 0x00ffcc })
-      );
-      mesh.position.set(p.x, p.y, p.z);
-      mesh.userData.id = p.id;
-      scene.add(mesh);
-      playerMeshes[p.id] = mesh;
-    }
-
-    socket.on('init', (data) => {
-      myId = data.id;
-      const me = data.players[myId];
-      if (me) camera.position.set(me.x, 1.6, me.z);
-      Object.values(data.players).forEach(addPlayerMesh);
-      (data.coins || []).forEach(createCoin);
-      updateBoard(data.players);
-    });
-
-    socket.on('playerJoined', addPlayerMesh);
-    socket.on('playerMoved', (p) => {
-      const m = playerMeshes[p.id];
-      if (!m) return;
-      m.position.set(p.x, p.y, p.z);
-      m.rotation.y = p.ry;
-      m.scale.y = p.sliding ? 0.55 : 1;
-      m.material.color.set(p.color || 0x00ffcc);
-    });
-    socket.on('playerRespawned', (p) => {
-      if (p.id === myId) camera.position.set(p.x, 1.6, p.z);
-      else if (playerMeshes[p.id]) playerMeshes[p.id].position.set(p.x, p.y, p.z);
-    });
-    socket.on('playerLeft', (id) => {
-      if (playerMeshes[id]) { scene.remove(playerMeshes[id]); delete playerMeshes[id]; }
-    });
-    socket.on('updatePlayers', (players) => {
-      if (players[myId]) {
-        document.getElementById('hp').innerText = players[myId].hp;
-        document.getElementById('score').innerText = players[myId].score;
-      }
-      updateBoard(players);
-    });
-
-    function updateBoard(players) {
-      document.getElementById('board').innerHTML = Object.values(players)
-        .map(p => `<span style="color:${p.color}">${p.name}</span>: ${p.score} kills`).join('<br>');
-    }
-
-    function triggerSlide() {
-      slideEnd = Date.now() + 550;
-    }
-
-    function shoot() {
-      if (!gameStarted) return;
-      const w = WEAPONS[currentWeapon];
-      const now = Date.now();
-      if (now - lastShot < w.cooldown) return;
-      lastShot = now;
-
-      const dir = new THREE.Vector3();
-      camera.getWorldDirection(dir);
-      spawnBullet(camera.position, dir, currentWeapon, true);
-      socket.emit('shoot', {
-        weapon: currentWeapon,
-        x: camera.position.x, y: camera.position.y, z: camera.position.z,
-        dx: dir.x, dy: dir.y, dz: dir.z
-      });
-    }
-
-    socket.on('playerShot', (b) => {
-      spawnBullet(new THREE.Vector3(b.x, b.y, b.z), new THREE.Vector3(b.dx, b.dy, b.dz), b.weapon, false);
-    });
-
-    function spawnBullet(pos, dir, weapon, isMine) {
-      const w = WEAPONS[weapon] || WEAPONS.rifle;
-      const size = weapon === 'cannon' ? 0.32 : 0.16;
-      const b = new THREE.Mesh(new THREE.SphereGeometry(size), new THREE.MeshBasicMaterial({ color: w.color }));
-      b.position.copy(pos);
-      b.userData = { dir: dir.clone().multiplyScalar(w.speed), life: 65, isMine, weapon };
-      scene.add(b);
-      bullets.push(b);
-    }
-
-    window.addEventListener('keydown', (e) => {
-      if (document.activeElement === document.getElementById('chatInput')) return;
-      keys[e.code] = true;
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerSlide();
-      if (e.code === 'Enter') { e.preventDefault(); shoot(); }
-      if (e.code === 'Digit1') setWeapon('rifle');
-      if (e.code === 'Digit2') setWeapon('blaster');
-      if (e.code === 'Digit3') setWeapon('cannon');
-    });
-    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-
-    const bindBtn = (id, code) => {
-      const el = document.getElementById(id);
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; });
-      el.addEventListener('touchend', () => { keys[code] = false; });
-    };
-    bindBtn('up', 'KeyW'); bindBtn('down', 'KeyS'); bindBtn('left', 'KeyA'); bindBtn('right', 'KeyD');
-    bindBtn('turnL', 'ArrowLeft'); bindBtn('turnR', 'ArrowRight');
-    document.getElementById('slideBtn').addEventListener('touchstart', (e) => { e.preventDefault(); triggerSlide(); });
-    document.getElementById('fireBtn').addEventListener('touchstart', (e) => { e.preventDefault(); shoot(); });
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+    socket.on('chatMessage', m => {
+      const d = document.createElement('div');
+      d.innerHTML = `<b style="color:${m.skin}">${m.name}:</b> ${m.text}`;
+      const box = document.getElementById('chatMsgs');
+      box.appendChild(d); box.scrollTop = box.scrollHeight;
     });
 
     function animate() {
       requestAnimationFrame(animate);
       const now = Date.now();
-      const boosted = now < boostEnd;
-      const sliding = now < slideEnd;
-      document.getElementById('boostMsg').style.display = boosted ? 'block' : 'none';
+      const sliding = now < slideUntil;
+      const boosted = now < boostUntil;
 
       Object.values(coinMeshes).forEach(c => { if (c.visible) c.rotation.y += 0.05; });
 
-      if (gameStarted) {
+      if (myId && !matchEnded) {
+        let speed = 0.17 * (boosted ? 1.65 : 1) * (sliding ? 1.5 : 1);
         let moved = false;
-        let speed = 0.16;
-        if (boosted) speed *= 1.65;
-        if (sliding) speed *= 1.5;
+        if (keys.ArrowLeft) { playerState.ry += 0.05; moved = true; }
+        if (keys.ArrowRight) { playerState.ry -= 0.05; moved = true; }
 
-        if (keys['ArrowLeft']) { camera.rotation.y += 0.05; moved = true; }
-        if (keys['ArrowRight']) { camera.rotation.y -= 0.05; moved = true; }
-        if (keys['KeyW'] || keys['ArrowUp']) { camera.translateZ(-speed); moved = true; }
-        if (keys['KeyS'] || keys['ArrowDown']) { camera.translateZ(speed); moved = true; }
-        if (keys['KeyA']) { camera.translateX(-speed); moved = true; }
-        if (keys['KeyD']) { camera.translateX(speed); moved = true; }
+        const fwdX = -Math.sin(playerState.ry), fwdZ = -Math.cos(playerState.ry);
+        const rightX = Math.cos(playerState.ry), rightZ = -Math.sin(playerState.ry);
 
-        camera.position.x = Math.max(-28.5, Math.min(28.5, camera.position.x));
-        camera.position.z = Math.max(-28.5, Math.min(28.5, camera.position.z));
+        if (keys.KeyW || keys.ArrowUp) { playerState.x += fwdX * speed; playerState.z += fwdZ * speed; moved = true; }
+        if (keys.KeyS || keys.ArrowDown) { playerState.x -= fwdX * speed; playerState.z -= fwdZ * speed; moved = true; }
+        if (keys.KeyA) { playerState.x -= rightX * speed; playerState.z -= rightZ * speed; moved = true; }
+        if (keys.KeyD) { playerState.x += rightX * speed; playerState.z += rightZ * speed; moved = true; }
 
-        // Ramp height check
-        let targetY = sliding ? 0.95 : 1.6;
+        playerState.x = Math.max(-28.5, Math.min(28.5, playerState.x));
+        playerState.z = Math.max(-28.5, Math.min(28.5, playerState.z));
+
+        let baseY = sliding ? 0.8 : 1.4;
         ramps.forEach(r => {
-          const dist = Math.hypot(camera.position.x - r.position.x, camera.position.z - r.position.z);
-          if (dist < 3.6) targetY = Math.max(targetY, sliding ? 2.1 : 2.7);
+          if (Math.hypot(playerState.x - r.position.x, playerState.z - r.position.z) < 3.6) baseY += 1.2;
         });
-        camera.position.y += (targetY - camera.position.y) * 0.25;
+        playerState.y += (baseY - playerState.y) * 0.25;
 
-        // Coin pickup
-        Object.entries(coinMeshes).forEach(([id, mesh]) => {
-          if (mesh.visible && camera.position.distanceTo(mesh.position) < 2.2) {
-            mesh.visible = false;
+        Object.entries(coinMeshes).forEach(([id, m]) => {
+          if (m.visible && Math.hypot(playerState.x - m.position.x, playerState.z - m.position.z) < 2.2) {
+            m.visible = false;
             socket.emit('pickupCoin', Number(id));
           }
         });
 
-        if (moved && myId) {
-          socket.emit('move', {
-            x: camera.position.x,
-            y: sliding ? 0.6 : 1,
-            z: camera.position.z,
-            ry: camera.rotation.y,
-            sliding,
-            weapon: currentWeapon
-          });
+        syncPlayerMesh({ id: myId, ...playerState, skin, sliding }, true);
+
+        // Camera: 0=1st, 1=2nd (faces you from ahead), 2=3rd (behind)
+        if (viewMode === 0) {
+          camera.position.set(playerState.x, playerState.y + 0.5, playerState.z);
+          camera.rotation.order = 'YXZ';
+          camera.rotation.y = playerState.ry;
+        } else if (viewMode === 1) {
+          const dist = 5.5;
+          camera.position.set(playerState.x + Math.sin(playerState.ry) * dist, playerState.y + 2.2, playerState.z + Math.cos(playerState.ry) * dist);
+          camera.lookAt(playerState.x, playerState.y + 0.8, playerState.z);
+        } else {
+          const dist = 6.5;
+          camera.position.set(playerState.x - Math.sin(playerState.ry) * dist, playerState.y + 2.8, playerState.z - Math.cos(playerState.ry) * dist);
+          camera.lookAt(playerState.x, playerState.y + 0.8, playerState.z);
+        }
+
+        if (moved) {
+          socket.emit('move', { x: playerState.x, y: playerState.y, z: playerState.z, ry: playerState.ry, sliding });
         }
       }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
-        b.position.add(b.userData.dir);
+        b.position.add(b.userData.vel);
         b.userData.life--;
-        if (b.userData.isMine) {
-          Object.values(playerMeshes).forEach(mesh => {
-            if (b.position.distanceTo(mesh.position) < 1.35) {
-              socket.emit('hit', { targetId: mesh.userData.id, weapon: b.userData.weapon });
+        if (b.userData.isMine && matchStarted) {
+          Object.values(meshes).forEach(m => {
+            if (m.userData.id !== myId && b.position.distanceTo(m.position) < 1.35) {
+              socket.emit('hit', { targetId: m.userData.id, weapon });
               b.userData.life = 0;
             }
           });
