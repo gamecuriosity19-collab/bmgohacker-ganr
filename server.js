@@ -1,130 +1,223 @@
 const express = require('express');
 const path = require('path');
+const cors = require('cors');
+const http = require('http');
+const { Server } = require('socket.io');
+
 const app = express();
-const http = require('http').createServer(app);
-const io = require('socket.io')(http);
+app.use(cors());
+app.use(express.json());
+
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: '*' } });
 
 const publicDir = path.join(__dirname, 'public');
 app.use(express.static(publicDir));
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(publicDir, 'index.html'));
+const BOT_SECRET = process.env.BOT_SECRET || 'eluvion-secret';
+const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || '';
+
+const rooms = new Map();
+const WEAPON_DAMAGE = { rifle: 25, blaster: 15, cannon: 50 };
+const WIN_KILLS = 5;
+
+function getOrCreateRoom(code, size = 2) {
+  const cleanCode = String(code || 'LOBBY').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'LOBBY';
+  if (!rooms.has(cleanCode)) {
+    rooms.set(cleanCode, {
+      code: cleanCode,
+      size: Math.max(2, Math.min(16, Number(size) || 2)),
+      players: {},
+      started: false,
+      winner: null,
+      coins: [
+        { id: 0, x: 0, z: -12, active: true },
+        { id: 1, x: 12, z: 0, active: true },
+        { id: 2, x: -12, z: 0, active: true },
+        { id: 3, x: 0, z: 12, active: true }
+      ]
+    });
+  }
+  return rooms.get(cleanCode);
+}
+
+async function notifyDiscordWinner(room, winner) {
+  if (!DISCORD_WEBHOOK_URL) return;
+  try {
+    await fetch(DISCORD_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        content: `🏆 **ELUVION WINNER!** **${winner.name}** won room **${room.code}** (${winner.score} kills)!`
+      })
+    });
+  } catch (e) {
+    console.error('Webhook error:', e.message);
+  }
+}
+
+// Bot API: Create Room
+app.post('/api/rooms', (req, res) => {
+  if (req.headers['x-bot-secret'] !== BOT_SECRET) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  const { code, size } = req.body || {};
+  const room = getOrCreateRoom(code, size);
+  res.json({
+    code: room.code,
+    size: room.size,
+    online: Object.keys(room.players).length
+  });
 });
 
-const players = {};
-const coins = [
-  { id: 0, x: 0, z: -12, active: true },
-  { id: 1, x: 12, z: 0, active: true },
-  { id: 2, x: -12, z: 0, active: true },
-  { id: 3, x: 0, z: 12, active: true }
-];
+// Bot API: Room Status
+app.get('/api/rooms/:code', (req, res) => {
+  const code = String(req.params.code || '').toUpperCase();
+  const room = rooms.get(code);
+  if (!room) return res.status(404).json({ error: 'Room not found' });
+  res.json({
+    code: room.code,
+    size: room.size,
+    online: Object.keys(room.players).length,
+    started: room.started,
+    winner: room.winner
+  });
+});
 
-const WEAPON_DAMAGE = {
-  rifle: 25,
-  blaster: 15,
-  cannon: 50
-};
+app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 
 io.on('connection', (socket) => {
-  players[socket.id] = {
-    id: socket.id,
-    name: 'Player_' + socket.id.substring(0, 4),
-    device: 'mobile',
-    x: (Math.random() - 0.5) * 18,
-    y: 1,
-    z: (Math.random() - 0.5) * 18,
-    ry: 0,
-    hp: 100,
-    score: 0,
-    color: '#00ffcc',
-    weapon: 'rifle',
-    sliding: false
-  };
+  let currentRoomCode = 'LOBBY';
 
-  socket.emit('init', { id: socket.id, players, coins });
-  socket.broadcast.emit('playerJoined', players[socket.id]);
+  socket.on('joinRoom', (payload = {}) => {
+    const room = getOrCreateRoom(payload.room || 'LOBBY', payload.size || 2);
+    currentRoomCode = room.code;
+    socket.join(room.code);
 
-  socket.on('joinGame', (info) => {
-    const p = players[socket.id];
-    if (!p || !info) return;
-    p.name = String(info.name || 'Soldier').trim().substring(0, 15) || 'Soldier';
-    p.device = info.device === 'pc' ? 'pc' : 'mobile';
-    if (/^#[0-9a-fA-F]{6}$/.test(info.color)) {
-      p.color = info.color;
+    const onlineCount = Object.keys(room.players).length;
+    if (onlineCount >= room.size) {
+      socket.emit('roomFull', { code: room.code, size: room.size });
+      return;
     }
-    io.emit('updatePlayers', players);
+
+    room.players[socket.id] = {
+      id: socket.id,
+      name: String(payload.name || 'Soldier').trim().slice(0, 15) || 'Soldier',
+      device: payload.device === 'pc' ? 'pc' : 'mobile',
+      weapon: ['rifle', 'blaster', 'cannon'].includes(payload.weapon) ? payload.weapon : 'rifle',
+      skin: /^#[0-9a-fA-F]{6}$/.test(payload.skin) ? payload.skin : '#00ffcc',
+      x: (Math.random() - 0.5) * 18,
+      y: 1,
+      z: (Math.random() - 0.5) * 18,
+      ry: 0,
+      hp: 100,
+      score: 0,
+      sliding: false
+    };
+
+    const countNow = Object.keys(room.players).length;
+    if (countNow >= room.size && !room.winner) {
+      room.started = true;
+    }
+
+    socket.emit('init', {
+      id: socket.id,
+      room: { code: room.code, size: room.size, started: room.started, winner: room.winner },
+      players: room.players,
+      coins: room.coins
+    });
+
+    io.to(room.code).emit('lobbyUpdate', {
+      code: room.code,
+      online: countNow,
+      size: room.size,
+      started: room.started,
+      players: room.players
+    });
   });
 
   socket.on('move', (data) => {
-    const p = players[socket.id];
+    const room = rooms.get(currentRoomCode);
+    const p = room?.players[socket.id];
     if (!p || !data) return;
     p.x = Number(data.x) || 0;
     p.y = Number(data.y) || 1;
     p.z = Number(data.z) || 0;
     p.ry = Number(data.ry) || 0;
     p.sliding = Boolean(data.sliding);
-    p.weapon = ['rifle', 'blaster', 'cannon'].includes(data.weapon) ? data.weapon : 'rifle';
-    socket.broadcast.emit('playerMoved', p);
+    socket.to(room.code).emit('playerMoved', p);
   });
 
-  socket.on('shoot', (bulletData) => {
-    if (!bulletData) return;
-    const weapon = ['rifle', 'blaster', 'cannon'].includes(bulletData.weapon) ? bulletData.weapon : 'rifle';
-    socket.broadcast.emit('playerShot', {
-      shooterId: socket.id,
-      weapon,
-      x: Number(bulletData.x) || 0,
-      y: Number(bulletData.y) || 1.5,
-      z: Number(bulletData.z) || 0,
-      dx: Number(bulletData.dx) || 0,
-      dy: Number(bulletData.dy) || 0,
-      dz: Number(bulletData.dz) || -1
+  socket.on('shoot', (b) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || !room.started || room.winner || !b) return;
+    socket.to(room.code).emit('playerShot', { shooterId: socket.id, ...b });
+  });
+
+  socket.on('hit', ({ targetId, weapon }) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || !room.started || room.winner) return;
+    const attacker = room.players[socket.id];
+    const target = room.players[targetId];
+    if (!attacker || !target || targetId === socket.id) return;
+
+    target.hp -= WEAPON_DAMAGE[weapon] || 25;
+    if (target.hp <= 0) {
+      target.hp = 100;
+      target.x = (Math.random() - 0.5) * 18;
+      target.z = (Math.random() - 0.5) * 18;
+      attacker.score += 1;
+
+      if (attacker.score >= WIN_KILLS) {
+        room.winner = { id: attacker.id, name: attacker.name, score: attacker.score, skin: attacker.skin };
+        io.to(room.code).emit('matchWinner', room.winner);
+        notifyDiscordWinner(room, room.winner);
+      }
+    }
+
+    io.to(room.code).emit('lobbyUpdate', {
+      code: room.code,
+      online: Object.keys(room.players).length,
+      size: room.size,
+      started: room.started,
+      players: room.players
     });
   });
 
-  socket.on('hit', (payload) => {
-    const targetId = typeof payload === 'string' ? payload : payload?.targetId;
-    const weapon = typeof payload === 'object' ? payload?.weapon : 'rifle';
-    const dmg = WEAPON_DAMAGE[weapon] || 25;
-
-    if (players[targetId] && players[socket.id] && targetId !== socket.id) {
-      players[targetId].hp -= dmg;
-      if (players[targetId].hp <= 0) {
-        players[targetId].hp = 100;
-        players[targetId].x = (Math.random() - 0.5) * 18;
-        players[targetId].z = (Math.random() - 0.5) * 18;
-        players[socket.id].score += 1;
-        io.emit('playerRespawned', players[targetId]);
-      }
-      io.emit('updatePlayers', players);
-    }
-  });
-
   socket.on('pickupCoin', (coinId) => {
-    const coin = coins.find(c => c.id === coinId);
-    if (coin && coin.active) {
-      coin.active = false;
-      io.emit('coinTaken', { coinId, playerId: socket.id });
-      setTimeout(() => {
-        coin.active = true;
-        io.emit('coinSpawned', coinId);
-      }, 12000);
-    }
+    const room = rooms.get(currentRoomCode);
+    const coin = room?.coins.find(c => c.id === coinId);
+    if (!coin || !coin.active) return;
+    coin.active = false;
+    io.to(room.code).emit('coinTaken', { coinId, playerId: socket.id });
+    setTimeout(() => {
+      coin.active = true;
+      io.to(room.code).emit('coinSpawned', coinId);
+    }, 12000);
   });
 
   socket.on('chat', (text) => {
-    const p = players[socket.id];
+    const room = rooms.get(currentRoomCode);
+    const p = room?.players[socket.id];
     if (!p || typeof text !== 'string') return;
-    const clean = text.trim().substring(0, 120);
-    if (!clean) return;
-    io.emit('chatMessage', { name: p.name, color: p.color, text: clean });
+    const clean = text.trim().slice(0, 120);
+    if (clean) io.to(room.code).emit('chatMessage', { name: p.name, skin: p.skin, text: clean });
   });
 
   socket.on('disconnect', () => {
-    delete players[socket.id];
-    io.emit('playerLeft', socket.id);
+    const room = rooms.get(currentRoomCode);
+    if (!room) return;
+    delete room.players[socket.id];
+    io.to(room.code).emit('playerLeft', socket.id);
+    io.to(room.code).emit('lobbyUpdate', {
+      code: room.code,
+      online: Object.keys(room.players).length,
+      size: room.size,
+      started: room.started,
+      players: room.players
+    });
   });
 });
 
 const PORT = process.env.PORT || 3000;
-http.listen(PORT, () => console.log('Eluvion running on port ' + PORT));
+server.listen(PORT, () => console.log('Eluvion v2 running on ' + PORT));
